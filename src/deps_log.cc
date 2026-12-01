@@ -446,7 +446,7 @@ bool DepsLog::OpenForWriteIfNeeded() {
   if (file_path_.empty()) {
     return true;
   }
-  file_ = fopen(file_path_.c_str(), "ab");
+  file_ = OpenAppendLog(file_path_.c_str());
   if (!file_) {
     return false;
   }
@@ -455,7 +455,6 @@ bool DepsLog::OpenForWriteIfNeeded() {
   if (setvbuf(file_, NULL, _IOFBF, kMaxRecordSize + 1) != 0) {
     return false;
   }
-  SetCloseOnExec(fileno(file_));
 
   // Opening a file in append mode doesn't set the file pointer to the file's
   // end on Windows. Do that explicitly.

@@ -21,6 +21,9 @@
 
 #ifdef _WIN32
 #include <windows.h>
+
+/// Create an output pipe with only the writer inheritable.
+void CreateProcessOutputPipe(HANDLE* reader, HANDLE* writer);
 #else
 #include <signal.h>
 #endif
@@ -60,13 +63,20 @@ struct Subprocess {
 #ifdef _WIN32
   /// Set up pipe_ as the parent-side pipe of the subprocess; return the
   /// other end of the pipe, usable in the child process.
+#ifdef NINJA_WIN95
+  HANDLE SetupPipe();
+  bool Poll();
+  bool done_;
+#else
   HANDLE SetupPipe(HANDLE ioport);
-
-  HANDLE child_;
-  HANDLE pipe_;
   OVERLAPPED overlapped_;
   char overlapped_buf_[4 << 10];
   bool is_reading_;
+#endif
+
+  HANDLE child_;
+  HANDLE pipe_;
+  DWORD child_pid_;
 #else
   /// The file descriptor that will be used in ppoll/pselect() for this process,
   /// if any. Otherwise -1.
@@ -127,7 +137,11 @@ struct SubprocessSet {
 
 #ifdef _WIN32
   static BOOL WINAPI NotifyInterrupted(DWORD dwCtrlType);
+#ifdef NINJA_WIN95
+  static HANDLE interrupted_event_;
+#else
   static HANDLE ioport_;
+#endif
 #else
   static void SetInterruptedFlag(int signum);
   static void SigChldHandler(int signo, siginfo_t* info, void* context);

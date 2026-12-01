@@ -75,6 +75,35 @@ TimeStamp TimeStampFromFileTime(const FILETIME& filetime) {
 }
 
 TimeStamp StatSingleFile(const string& path, string* err) {
+#ifdef NINJA_WIN95
+  char full_path[MAX_PATH];
+  DWORD length = GetFullPathNameA(path.c_str(), MAX_PATH, full_path, NULL);
+  if (!length || length >= MAX_PATH) {
+    *err = "GetFullPathNameA(" + path + "): " +
+           (length ? "path too long" : GetLastErrorString());
+    return -1;
+  }
+  while (length > 3 && (full_path[length - 1] == '\\' ||
+                        full_path[length - 1] == '/'))
+    full_path[--length] = 0;
+  WIN32_FIND_DATAA attrs;
+  HANDLE handle = FindFirstFileA(full_path, &attrs);
+  if (handle == INVALID_HANDLE_VALUE) {
+    DWORD win_err = GetLastError();
+    // Drive and share roots have no directory entry of their own.
+    DWORD attributes = GetFileAttributesA(full_path);
+    if (attributes != INVALID_FILE_ATTRIBUTES &&
+        (attributes & FILE_ATTRIBUTE_DIRECTORY))
+      return 1;
+    if (win_err == ERROR_FILE_NOT_FOUND || win_err == ERROR_PATH_NOT_FOUND ||
+        win_err == ERROR_DIRECTORY)
+      return 0;
+    SetLastError(win_err);
+    *err = "FindFirstFileA(" + path + "): " + GetLastErrorString();
+    return -1;
+  }
+  FindClose(handle);
+#else
   WIN32_FILE_ATTRIBUTE_DATA attrs;
   if (!GetFileAttributesExA(path.c_str(), GetFileExInfoStandard, &attrs)) {
     DWORD win_err = GetLastError();
@@ -110,9 +139,11 @@ TimeStamp StatSingleFile(const string& path, string* err) {
     return StatSingleFile(pathBuf, err);
   }
 
+#endif
   return TimeStampFromFileTime(attrs.ftLastWriteTime);
 }
 
+#ifndef NINJA_WIN95
 bool IsWindows7OrLater() {
   OSVERSIONINFOEX version_info =
       { sizeof(OSVERSIONINFOEX), 6, 1, 0, 0, {0}, 0, 0, 0, 0, 0};
@@ -122,9 +153,14 @@ bool IsWindows7OrLater() {
   return VerifyVersionInfo(
       &version_info, VER_MAJORVERSION | VER_MINORVERSION, comparison);
 }
+#endif
 
 bool StatAllFilesInDir(const string& dir, map<string, TimeStamp>* stamps,
                        string* err) {
+  WIN32_FIND_DATAA ffd;
+#ifdef NINJA_WIN95
+  HANDLE find_handle = FindFirstFileA((dir + "\\*").c_str(), &ffd);
+#else
   // FindExInfoBasic is 30% faster than FindExInfoStandard.
   static bool can_use_basic_info = IsWindows7OrLater();
   // This is not in earlier SDKs.
@@ -132,16 +168,16 @@ bool StatAllFilesInDir(const string& dir, map<string, TimeStamp>* stamps,
       static_cast<FINDEX_INFO_LEVELS>(1);
   FINDEX_INFO_LEVELS level =
       can_use_basic_info ? kFindExInfoBasic : FindExInfoStandard;
-  WIN32_FIND_DATAA ffd;
   HANDLE find_handle = FindFirstFileExA((dir + "\\*").c_str(), level, &ffd,
                                         FindExSearchNameMatch, NULL, 0);
+#endif
 
   if (find_handle == INVALID_HANDLE_VALUE) {
     DWORD win_err = GetLastError();
     if (win_err == ERROR_FILE_NOT_FOUND || win_err == ERROR_PATH_NOT_FOUND ||
         win_err == ERROR_DIRECTORY)
       return true;
-    *err = "FindFirstFileExA(" + dir + "): " + GetLastErrorString();
+    *err = "Cannot enumerate " + dir + ": " + GetLastErrorString();
     return false;
   }
   do {
@@ -157,14 +193,16 @@ bool StatAllFilesInDir(const string& dir, map<string, TimeStamp>* stamps,
                 return static_cast<char>(::tolower(c));
               });
 
+#ifndef NINJA_WIN95
     if (ffd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) {
       // File is a symlink, stat the linked file.
       stamps->insert(make_pair(
           lowername, StatSingleFile(dir + "\\" + ffd.cFileName, err)));
-    } else {
-      stamps->insert(
-          make_pair(lowername, TimeStampFromFileTime(ffd.ftLastWriteTime)));
+      continue;
     }
+#endif
+    stamps->insert(
+        make_pair(lowername, TimeStampFromFileTime(ffd.ftLastWriteTime)));
 
   } while (FindNextFileA(find_handle, &ffd));
   FindClose(find_handle);
@@ -200,6 +238,7 @@ bool DiskInterface::MakeDirs(const string& path) {
 RealDiskInterface::RealDiskInterface()
 #ifdef _WIN32
 : use_cache_(false), long_paths_enabled_(false) {
+#ifndef NINJA_WIN95
   // Probe ntdll.dll for RtlAreLongPathsEnabled, and call it if it exists.
   HINSTANCE ntdll_lib = ::GetModuleHandleW(L"ntdll");
   if (ntdll_lib) {
@@ -210,6 +249,7 @@ RealDiskInterface::RealDiskInterface()
       long_paths_enabled_ = (*func_ptr)();
     }
   }
+#endif
 }
 #else
 {}

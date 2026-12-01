@@ -24,10 +24,23 @@
 
 using namespace std;
 
-Subprocess::Subprocess(bool use_console) : child_(NULL) , overlapped_(),
-                                           is_reading_(false),
-                                           use_console_(use_console) {
+void CreateProcessOutputPipe(HANDLE* reader, HANDLE* writer) {
+  HANDLE private_writer;
+  if (!CreatePipe(reader, &private_writer, NULL, 0))
+    Win32Fatal("CreatePipe");
+  HANDLE self = GetCurrentProcess();
+  if (!DuplicateHandle(self, private_writer, self, writer, 0, TRUE,
+                       DUPLICATE_SAME_ACCESS | DUPLICATE_CLOSE_SOURCE))
+    Win32Fatal("DuplicateHandle");
 }
+
+Subprocess::Subprocess(bool use_console)
+#ifdef NINJA_WIN95
+    : done_(false),
+#else
+    : overlapped_(), is_reading_(false),
+#endif
+      child_(NULL), pipe_(NULL), child_pid_(0), use_console_(use_console) {}
 
 Subprocess::~Subprocess() {
   if (pipe_) {
@@ -39,6 +52,13 @@ Subprocess::~Subprocess() {
     Finish();
 }
 
+#ifdef NINJA_WIN95
+HANDLE Subprocess::SetupPipe() {
+  HANDLE writer;
+  CreateProcessOutputPipe(&pipe_, &writer);
+  return writer;
+}
+#else
 HANDLE Subprocess::SetupPipe(HANDLE ioport) {
   char pipe_name[100];
   snprintf(pipe_name, sizeof(pipe_name),
@@ -74,9 +94,15 @@ HANDLE Subprocess::SetupPipe(HANDLE ioport) {
 
   return output_write_child;
 }
+#endif
 
 bool Subprocess::Start(SubprocessSet* set, const string& command) {
+#ifdef NINJA_WIN95
+  (void)set;
+  HANDLE child_pipe = use_console_ ? NULL : SetupPipe();
+#else
   HANDLE child_pipe = SetupPipe(set->ioport_);
+#endif
 
   SECURITY_ATTRIBUTES security_attributes;
   memset(&security_attributes, 0, sizeof(SECURITY_ATTRIBUTES));
@@ -99,8 +125,7 @@ bool Subprocess::Start(SubprocessSet* set, const string& command) {
     startup_info.hStdOutput = child_pipe;
     startup_info.hStdError = child_pipe;
   }
-  // In the console case, child_pipe is still inherited by the child and closed
-  // when the subprocess finishes, which then notifies ninja.
+  // The IOCP backend also inherits a pipe in console mode for notification.
 
   PROCESS_INFORMATION process_info;
   memset(&process_info, 0, sizeof(process_info));
@@ -120,9 +145,13 @@ bool Subprocess::Start(SubprocessSet* set, const string& command) {
       // action failure.
       if (child_pipe)
         CloseHandle(child_pipe);
-      CloseHandle(pipe_);
+      if (pipe_)
+        CloseHandle(pipe_);
       CloseHandle(nul);
       pipe_ = NULL;
+#ifdef NINJA_WIN95
+      done_ = true;
+#endif
       // child_ is already NULL;
       buf_ = "CreateProcess failed: The system cannot find the file "
           "specified.\n";
@@ -151,10 +180,54 @@ bool Subprocess::Start(SubprocessSet* set, const string& command) {
 
   CloseHandle(process_info.hThread);
   child_ = process_info.hProcess;
+  child_pid_ = process_info.dwProcessId;
 
   return true;
 }
 
+#ifdef NINJA_WIN95
+bool Subprocess::Poll() {
+  DWORD status = WaitForSingleObject(child_, 0);
+  if (status == WAIT_FAILED)
+    Win32Fatal("WaitForSingleObject");
+  done_ = status == WAIT_OBJECT_0;
+
+  if (!pipe_)
+    return done_;
+
+  DWORD available = 0;
+  if (!PeekNamedPipe(pipe_, NULL, 0, NULL, &available, NULL) &&
+      GetLastError() != ERROR_BROKEN_PIPE) {
+    Win32Fatal("PeekNamedPipe");
+  }
+
+  // Cap the work per running child so noisy jobs cannot starve others.
+  // Once the process exits, read all the bytes still in the pipe.
+  char buf[4 << 10];
+  if (!done_ && available > sizeof(buf))
+    available = sizeof(buf);
+
+  while (available) {
+    DWORD bytes = 0;
+    if (!::ReadFile(pipe_, buf, std::min<DWORD>(available, sizeof(buf)),
+                    &bytes, NULL)) {
+      if (GetLastError() == ERROR_BROKEN_PIPE)
+        break;
+      Win32Fatal("ReadFile");
+    }
+    if (!bytes)
+      break;
+    buf_.append(buf, bytes);
+    available -= bytes;
+  }
+
+  if (done_) {
+    CloseHandle(pipe_);
+    pipe_ = NULL;
+  }
+  return done_;
+}
+#else
 void Subprocess::OnPipeReady() {
   DWORD bytes;
   if (!GetOverlappedResult(pipe_, &overlapped_, &bytes, TRUE)) {
@@ -185,16 +258,18 @@ void Subprocess::OnPipeReady() {
   // Even if we read any bytes in the readfile call, we'll enter this
   // function again later and get them at that point.
 }
+#endif
 
 ExitStatus Subprocess::Finish() {
   if (!child_)
     return ExitFailure;
 
-  // TODO: add error handling for all of these.
-  WaitForSingleObject(child_, INFINITE);
+  if (WaitForSingleObject(child_, INFINITE) == WAIT_FAILED)
+    Win32Fatal("WaitForSingleObject");
 
   DWORD exit_code = 0;
-  GetExitCodeProcess(child_, &exit_code);
+  if (!GetExitCodeProcess(child_, &exit_code))
+    Win32Fatal("GetExitCodeProcess");
 
   CloseHandle(child_);
   child_ = NULL;
@@ -204,19 +279,33 @@ ExitStatus Subprocess::Finish() {
 }
 
 bool Subprocess::Done() const {
+#ifdef NINJA_WIN95
+  return done_;
+#else
   return pipe_ == NULL;
+#endif
 }
 
 const string& Subprocess::GetOutput() const {
   return buf_;
 }
 
+#ifdef NINJA_WIN95
+HANDLE SubprocessSet::interrupted_event_;
+#else
 HANDLE SubprocessSet::ioport_;
+#endif
 
 SubprocessSet::SubprocessSet() {
+#ifdef NINJA_WIN95
+  interrupted_event_ = CreateEventA(NULL, FALSE, FALSE, NULL);
+  if (!interrupted_event_)
+    Win32Fatal("CreateEvent");
+#else
   ioport_ = ::CreateIoCompletionPort(INVALID_HANDLE_VALUE, NULL, 0, 1);
   if (!ioport_)
     Win32Fatal("CreateIoCompletionPort");
+#endif
   if (!SetConsoleCtrlHandler(NotifyInterrupted, TRUE))
     Win32Fatal("SetConsoleCtrlHandler");
 }
@@ -225,13 +314,22 @@ SubprocessSet::~SubprocessSet() {
   Clear();
 
   SetConsoleCtrlHandler(NotifyInterrupted, FALSE);
+#ifdef NINJA_WIN95
+  CloseHandle(interrupted_event_);
+#else
   CloseHandle(ioport_);
+#endif
 }
 
 BOOL WINAPI SubprocessSet::NotifyInterrupted(DWORD dwCtrlType) {
   if (dwCtrlType == CTRL_C_EVENT || dwCtrlType == CTRL_BREAK_EVENT) {
+#ifdef NINJA_WIN95
+    if (!SetEvent(interrupted_event_))
+      Win32Fatal("SetEvent");
+#else
     if (!PostQueuedCompletionStatus(ioport_, 0, 0, NULL))
       Win32Fatal("PostQueuedCompletionStatus");
+#endif
     return TRUE;
   }
 
@@ -252,6 +350,40 @@ Subprocess *SubprocessSet::Add(const string& command, bool use_console) {
 }
 
 SubprocessSet::WorkResult SubprocessSet::DoWork() {
+#ifdef NINJA_WIN95
+  // Only process and event handles are waitable. Check every process on
+  // each pass, including jobs beyond the wait API's handle limit.
+  HANDLE waits[MAXIMUM_WAIT_OBJECTS];
+  DWORD count = 1;
+  waits[0] = interrupted_event_;
+  DWORD status = WaitForSingleObject(interrupted_event_, 0);
+  if (status == WAIT_FAILED)
+    Win32Fatal("WaitForSingleObject");
+  if (status == WAIT_OBJECT_0)
+    return WorkResult::Interrupted;
+
+  auto next_running = running_.begin();
+  WorkResult result = WorkResult::NoWork;
+  for (Subprocess* subproc : running_) {
+    if (subproc->Poll()) {
+      finished_.push(subproc);
+      result = WorkResult::SubprocFinished;
+    } else {
+      *next_running++ = subproc;
+      if (count < MAXIMUM_WAIT_OBJECTS)
+        waits[count++] = subproc->child_;
+    }
+  }
+  running_.erase(next_running, running_.end());
+  if (result != WorkResult::NoWork || running_.empty())
+    return result;
+
+  // Wake periodically to drain output from children that are still running.
+  status = WaitForMultipleObjects(count, waits, FALSE, 10);
+  if (status == WAIT_FAILED)
+    Win32Fatal("WaitForMultipleObjects");
+  return status == WAIT_OBJECT_0 ? WorkResult::Interrupted : result;
+#else
   DWORD bytes_read;
   Subprocess* subproc;
   OVERLAPPED* overlapped;
@@ -280,6 +412,7 @@ SubprocessSet::WorkResult SubprocessSet::DoWork() {
   }
 
   return work_result;
+#endif
 }
 
 Subprocess* SubprocessSet::NextFinished() {
@@ -295,12 +428,13 @@ void SubprocessSet::Clear() {
        i != running_.end(); ++i) {
     // Since the foreground process is in our process group, it will receive a
     // CTRL_C_EVENT or CTRL_BREAK_EVENT at the same time as us.
-    if ((*i)->child_ && !(*i)->use_console_) {
-      if (!GenerateConsoleCtrlEvent(CTRL_BREAK_EVENT,
-                                    GetProcessId((*i)->child_))) {
-        Win32Fatal("GenerateConsoleCtrlEvent");
-      }
-    }
+    Subprocess* subproc = *i;
+    if (!subproc->child_ || subproc->use_console_)
+      continue;
+    if (WaitForSingleObject(subproc->child_, 0) == WAIT_OBJECT_0)
+      continue;
+    if (!GenerateConsoleCtrlEvent(CTRL_BREAK_EVENT, subproc->child_pid_))
+      Win32Fatal("GenerateConsoleCtrlEvent");
   }
   for (vector<Subprocess*>::iterator i = running_.begin();
        i != running_.end(); ++i)

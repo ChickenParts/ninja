@@ -22,6 +22,7 @@
 #endif
 
 #include <stdarg.h>
+#include <stdio.h>
 
 #include <string>
 #include <vector>
@@ -79,7 +80,12 @@ void GetWin32EscapedString(const std::string& input, std::string* result);
 int ReadFile(const std::string& path, std::string* contents, std::string* err);
 
 /// Mark a file descriptor to not be inherited on exec()s.
+#if !defined(_WIN32) || !defined(NINJA_WIN95)
 void SetCloseOnExec(int fd);
+#endif
+
+/// Open a binary append stream that is private to Ninja.
+FILE* OpenAppendLog(const char* path);
 
 /// Given a misspelled string and a list of correct spellings, returns
 /// the closest match or NULL if there is no close enough match.

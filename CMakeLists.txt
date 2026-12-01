@@ -6,6 +6,8 @@ include(CheckIPOSupported)
 option(NINJA_BUILD_BINARY "Build ninja binary" ON)
 option(NINJA_FORCE_PSELECT "Use pselect() even on platforms that provide ppoll()" OFF)
 
+option(NINJA_WIN95 "Use Windows 95 APIs with a compatible toolchain and runtime" OFF)
+
 project(ninja CXX)
 
 # --- optional link-time optimization
@@ -168,6 +170,9 @@ if(WIN32)
   # and std::max(), which both might be used in sources. Avoid compile
   # errors by telling windows.h to not define those two.
   add_compile_definitions(NOMINMAX)
+  if(NINJA_WIN95)
+    add_compile_definitions(NINJA_WIN95)
+  endif()
 else()
   target_sources(libninja PRIVATE
     src/jobserver-posix.cc

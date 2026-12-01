@@ -133,14 +133,13 @@ bool BuildLog::OpenForWriteIfNeeded() {
   if (log_file_ || log_file_path_.empty()) {
     return true;
   }
-  log_file_ = fopen(log_file_path_.c_str(), "ab");
+  log_file_ = OpenAppendLog(log_file_path_.c_str());
   if (!log_file_) {
     return false;
   }
   if (setvbuf(log_file_, NULL, _IOLBF, BUFSIZ) != 0) {
     return false;
   }
-  SetCloseOnExec(fileno(log_file_));
 
   // Opening a file in append mode doesn't set the file pointer to the file's
   // end on Windows. Do that explicitly.

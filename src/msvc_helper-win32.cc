@@ -16,6 +16,7 @@
 
 #include <windows.h>
 
+#include "subprocess.h"
 #include "util.h"
 
 using namespace std;
@@ -53,11 +54,7 @@ int CLWrapper::Run(const string& command, string* output) {
     Fatal("couldn't open nul");
 
   HANDLE stdout_read, stdout_write;
-  if (!CreatePipe(&stdout_read, &stdout_write, &security_attributes, 0))
-    Win32Fatal("CreatePipe");
-
-  if (!SetHandleInformation(stdout_read, HANDLE_FLAG_INHERIT, 0))
-    Win32Fatal("SetHandleInformation");
+  CreateProcessOutputPipe(&stdout_read, &stdout_write);
 
   PROCESS_INFORMATION process_info = {};
   STARTUPINFOA startup_info = {};

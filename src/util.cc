@@ -433,11 +433,22 @@ int ReadFile(const string& path, string* contents, string* err) {
     return -ENOENT;
   }
 
+#ifdef NINJA_WIN95
+  DWORD high = 0;
+  SetLastError(ERROR_SUCCESS);
+  DWORD low = ::GetFileSize(f, &high);
+  uint64_t size = (static_cast<uint64_t>(high) << 32) | low;
+  if ((low != INVALID_FILE_SIZE || GetLastError() == ERROR_SUCCESS) &&
+      size <= contents->max_size()) {
+    contents->reserve(static_cast<size_t>(size));
+  }
+#else
   LARGE_INTEGER size;
   if (::GetFileSizeEx(f, &size) &&
       static_cast<uint64_t>(size.QuadPart) <= contents->max_size()) {
     contents->reserve(static_cast<size_t>(size.QuadPart));
   }
+#endif
 
   for (;;) {
     DWORD len;
@@ -491,6 +502,7 @@ int ReadFile(const string& path, string* contents, string* err) {
 #endif
 }
 
+#if !defined(_WIN32) || !defined(NINJA_WIN95)
 void SetCloseOnExec(int fd) {
 #ifndef _WIN32
   int flags = fcntl(fd, F_GETFD);
@@ -506,6 +518,25 @@ void SetCloseOnExec(int fd) {
     fprintf(stderr, "SetHandleInformation(): %s", GetLastErrorString().c_str());
   }
 #endif  // ! _WIN32
+}
+#endif
+
+FILE* OpenAppendLog(const char* path) {
+#if defined(_WIN32) && defined(NINJA_WIN95)
+  int fd = _sopen(path, _O_WRONLY | _O_CREAT | _O_APPEND | _O_BINARY |
+                            _O_NOINHERIT,
+                  _SH_DENYNO, _S_IREAD | _S_IWRITE);
+  if (fd < 0)
+    return NULL;
+  FILE* file = _fdopen(fd, "ab");
+  if (!file)
+    _close(fd);
+#else
+  FILE* file = fopen(path, "ab");
+  if (file)
+    SetCloseOnExec(fileno(file));
+#endif
+  return file;
 }
 
 
@@ -826,7 +857,11 @@ int ParseCPUFromCGroup() {
 #endif
 
 int GetProcessorCount() {
-#ifdef _WIN32
+#if defined(_WIN32) && defined(NINJA_WIN95)
+  SYSTEM_INFO info = {};
+  GetSystemInfo(&info);
+  return info.dwNumberOfProcessors;
+#elif defined(_WIN32)
   DWORD cpuCount = 0;
 #ifndef _WIN64
   // Need to use GetLogicalProcessorInformationEx to get real core count on
@@ -900,7 +935,11 @@ int GetProcessorCount() {
 #endif
 }
 
-#if defined(_WIN32) || defined(__CYGWIN__)
+#if defined(_WIN32) && defined(NINJA_WIN95)
+double GetLoadAverage() {
+  return -0.0;
+}
+#elif defined(_WIN32) || defined(__CYGWIN__)
 static double CalculateProcessorLoad(uint64_t idle_ticks, uint64_t total_ticks)
 {
   static uint64_t previous_idle_ticks = 0;
@@ -1009,7 +1048,11 @@ std::string GetWorkingDirectory() {
   do {
     ret.resize(ret.size() + 1024);
     errno = 0;
+#ifdef _WIN32
+    success = _getcwd(&ret[0], static_cast<int>(ret.size()));
+#else
     success = getcwd(&ret[0], static_cast<int>(ret.size()));
+#endif
   } while (!success && errno == ERANGE);
   if (!success) {
     Fatal("cannot determine working directory: %s", strerror(errno));
