@@ -1031,7 +1031,7 @@ TEST_F(BuildTest, MissingInputTarget) {
 TEST_F(BuildTest, MakeDirs) {
   string err;
 
-#ifdef _WIN32
+#ifdef NINJA_WIN32_PATHS
   ASSERT_NO_FATAL_FAILURE(AssertParse(&state_,
                                       "build subdir\\dir2\\file: cat in1\n"));
 #else
@@ -1252,7 +1252,7 @@ TEST_F(BuildTest, RebuildOrderOnlyDeps) {
   ASSERT_EQ("cc oo.h.in", command_runner_.commands_ran_[0]);
 }
 
-#ifdef _WIN32
+#ifdef NINJA_WIN32_PATHS
 TEST_F(BuildTest, DepFileCanonicalize) {
   string err;
   int orig_edges = static_cast<int>(state_.edges_.size());
@@ -3545,7 +3545,7 @@ TEST_F(BuildWithDepsLogTest, DiscoveredDepDuringBuildChanged) {
   }
 }
 
-#ifdef _WIN32
+#ifdef NINJA_WIN32_PATHS
 TEST_F(BuildWithDepsLogTest, DepFileDepsLogCanonicalize) {
   string err;
   const char* manifest =

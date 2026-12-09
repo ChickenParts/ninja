@@ -24,6 +24,13 @@
 #include <stdarg.h>
 
 #include <string>
+
+/// Windows path rules: '\\' is a separator as well as '/', the original
+/// separators are recorded in slash bits, and command arguments are quoted
+/// with double quotes. DOS follows the same rules.
+#if defined(_WIN32) || defined(NINJA_DOS32)
+#define NINJA_WIN32_PATHS 1
+#endif
 #include <vector>
 
 #if !defined(__has_cpp_attribute)

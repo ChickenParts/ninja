@@ -83,7 +83,7 @@ TEST(CanonicalizePath, PathSamples) {
 
   path = "//foo";
   CanonicalizePath(&path);
-#ifdef _WIN32
+#ifdef NINJA_WIN32_PATHS
   EXPECT_EQ("//foo", path);
 #else
   EXPECT_EQ("/foo", path);
@@ -158,7 +158,7 @@ TEST(CanonicalizePath, PathSamples) {
   EXPECT_EQ("foo/.._bar", path);
 }
 
-#ifdef _WIN32
+#ifdef NINJA_WIN32_PATHS
 TEST(CanonicalizePath, PathSamplesWindows) {
   string path;
 

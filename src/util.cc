@@ -131,7 +131,7 @@ void CanonicalizePath(string* path, uint64_t* slash_bits) {
 }
 
 static bool IsPathSeparator(char c) {
-#ifdef _WIN32
+#ifdef NINJA_WIN32_PATHS
   return c == '/' || c == '\\';
 #else
   return c == '/';
@@ -155,7 +155,7 @@ void CanonicalizePath(char* path, size_t* len, uint64_t* slash_bits) {
   // For absolute paths, skip the leading directory separator
   // as this one should never be removed from the result.
   if (IsPathSeparator(*src)) {
-#ifdef _WIN32
+#ifdef NINJA_WIN32_PATHS
     // Windows network path starts with //
     if (src + 2 <= end && IsPathSeparator(src[1])) {
       src += 2;
@@ -185,7 +185,7 @@ void CanonicalizePath(char* path, size_t* len, uint64_t* slash_bits) {
   int component_count = 0;
   char* dst0 = dst;
   for (; src < end; src = src_next) {
-#ifndef _WIN32
+#ifndef NINJA_WIN32_PATHS
     // Use memchr() for faster lookups thanks to optimized C library
     // implementation. `hyperfine canon_perftest` shows a significant
     // difference (e,g, 484ms vs 437ms).
@@ -288,7 +288,7 @@ void CanonicalizePath(char* path, size_t* len, uint64_t* slash_bits) {
   }
 
   *len = dst - start;  // dst points after the trailing char here.
-#ifdef _WIN32
+#ifdef NINJA_WIN32_PATHS
   uint64_t bits = 0;
   uint64_t bits_mask = 1;
 

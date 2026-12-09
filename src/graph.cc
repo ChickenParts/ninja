@@ -792,7 +792,7 @@ std::string EdgeEnv::MakePathList(const Node* const* const span,
       result.push_back(sep);
     const string& path = (*i)->PathDecanonicalized();
     if (escape_in_out_ == kShellEscape) {
-#ifdef _WIN32
+#ifdef NINJA_WIN32_PATHS
       GetWin32EscapedString(path, &result);
 #else
       GetShellEscapedString(path, &result);
@@ -885,7 +885,7 @@ bool Edge::maybe_phonycycle_diagnostic() const {
 // static
 string Node::PathDecanonicalized(const string& path, uint64_t slash_bits) {
   string result = path;
-#ifdef _WIN32
+#ifdef NINJA_WIN32_PATHS
   uint64_t mask = 1;
   for (char* c = &result[0]; (c = strchr(c, '/')) != NULL;) {
     if (slash_bits & mask)
@@ -1167,7 +1167,7 @@ std::vector<std::string> InputsCollector::GetInputsAsStrings(
     std::string unescaped = input->PathDecanonicalized();
     if (shell_escape) {
       std::string path;
-#ifdef _WIN32
+#ifdef NINJA_WIN32_PATHS
       GetWin32EscapedString(unescaped, &path);
 #else
       GetShellEscapedString(unescaped, &path);

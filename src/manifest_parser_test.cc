@@ -285,7 +285,7 @@ TEST_F(ParserTest, Dollars) {
 "build $x: foo y\n"
 ));
   EXPECT_EQ("$dollar", state.bindings_.LookupVariable("x"));
-#ifdef _WIN32
+#ifdef NINJA_WIN32_PATHS
   EXPECT_EQ("$dollarbar$baz$blah", state.edges_[0]->EvaluateCommand());
 #else
   EXPECT_EQ("'$dollar'bar$baz$blah", state.edges_[0]->EvaluateCommand());
@@ -319,7 +319,7 @@ TEST_F(ParserTest, CanonicalizeFile) {
   EXPECT_FALSE(state.LookupNode("in//2"));
 }
 
-#ifdef _WIN32
+#ifdef NINJA_WIN32_PATHS
 TEST_F(ParserTest, CanonicalizeFileBackslashes) {
   ASSERT_NO_FATAL_FAILURE(AssertParse(
 "rule cat\n"
@@ -362,7 +362,7 @@ TEST_F(ParserTest, CanonicalizePaths) {
   EXPECT_TRUE(state.LookupNode("bar/foo.cc"));
 }
 
-#ifdef _WIN32
+#ifdef NINJA_WIN32_PATHS
 TEST_F(ParserTest, CanonicalizePathsBackslashes) {
   ASSERT_NO_FATAL_FAILURE(AssertParse(
 "rule cat\n"

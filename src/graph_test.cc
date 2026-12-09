@@ -302,7 +302,7 @@ TEST_F(GraphTest, InputsCollectorWithEscapes) {
   ASSERT_EQ(5u, inputs.size());
   EXPECT_EQ("in1", inputs[0]);
   EXPECT_EQ("in2", inputs[1]);
-#ifdef _WIN32
+#ifdef NINJA_WIN32_PATHS
   EXPECT_EQ("\"in with space\"", inputs[2]);
 #else
   EXPECT_EQ("'in with space'", inputs[2]);
@@ -364,7 +364,7 @@ TEST_F(GraphTest, VarInOutPathEscaping) {
 "build a$ b: cat no'space with$ space$$ no\"space2\n"));
 
   Edge* edge = GetNode("a b")->in_edge();
-#ifdef _WIN32
+#ifdef NINJA_WIN32_PATHS
   EXPECT_EQ("cat no'space \"with space$\" \"no\\\"space2\" > \"a b\"",
       edge->EvaluateCommand());
 #else
@@ -635,7 +635,7 @@ TEST_F(GraphTest, CycleWithLengthOneFromDepfileOneHopAway) {
   EXPECT_EQ("c", edge->inputs_[0]->path());
 }
 
-#ifdef _WIN32
+#ifdef NINJA_WIN32_PATHS
 TEST_F(GraphTest, Decanonicalize) {
   ASSERT_NO_FATAL_FAILURE(AssertParse(&state_,
 "build out\\out1: cat src\\in1\n"
