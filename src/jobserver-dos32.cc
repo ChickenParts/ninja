@@ -16,7 +16,11 @@
 
 // DOS runs one command at a time, so there is no jobserver to join.
 std::unique_ptr<Jobserver::Client> Jobserver::Client::Create(
-    const Jobserver::Config&, std::string* error) {
-  *error = "the jobserver is not available on DOS";
+    const Jobserver::Config& config, std::string* error) {
+  // The same answer as the other platforms when no jobserver was requested.
+  if (config.mode == Jobserver::Config::kModeNone)
+    *error = "Unsupported jobserver mode";
+  else
+    *error = "the jobserver is not available on DOS";
   return nullptr;
 }

@@ -257,6 +257,14 @@ TimeStamp RealDiskInterface::Stat(const string& path, string* err) const {
   DirCache::iterator di = ci->second.find(base);
   return di != ci->second.end() ? di->second : 0;
 #else
+#ifdef NINJA_DOS32
+  // DOS paths, long names included, are at most 260 characters (MAX_PATH);
+  // DOS reports a longer one as missing, which would rebuild it forever.
+  if (path.size() >= 260) {
+    *err = "Stat(" + path + "): Filename longer than 259 characters";
+    return -1;
+  }
+#endif
 #ifdef __USE_LARGEFILE64
   struct stat64 st;
   if (stat64(path.c_str(), &st) < 0) {

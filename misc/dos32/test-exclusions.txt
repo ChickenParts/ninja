@@ -9,3 +9,5 @@ SubprocessTest.*  # [compiled out] POSIX subprocess tests (ls, pipes, signals); 
 Jobserver.PosixFifoClient  # [compiled out] DOS has no FIFOs (mknod)
 Jobserver.PosixFifoClientWithWrongPath  # [compiled out] DOS has no FIFOs (mknod)
 DiskInterfaceTest.StatSymlink  # [compiled out] FAT has no symbolic links
+JobserverPoolTest.DefaultPool  # [compiled out] DOS has no jobserver pool; JobserverPoolTest.NoPoolOnDos checks the refusal
+JobserverPoolTest.FifoIsOwnerOnly  # [compiled out] DOS has no FIFOs

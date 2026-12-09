@@ -53,21 +53,18 @@ the same directory and run `NINJATST` from there.
 These are tracked in ChickenParts/llvm. Remove each workaround once its
 issue is fixed.
 
-- **No wide-character support** (`wcs*`, `towlower`, libc++ `wchar_t`;
-  [ChickenParts/llvm#416](https://github.com/ChickenParts/llvm/issues/416)), so
-  GoogleTest cannot be built. `NINJATST.EXE` uses `src/test_dos32.{h,cc}`, a
-  small googletest-compatible framework based on the one Ninja shipped from
-  2014 to 2019.
-- **No `truncate()`/`ftruncate()`** (also in #416). On DOS, `Truncate()` in
-  `src/util.cc` rewrites the file's leading bytes instead.
-- **No public synchronous spawn**
-  ([ChickenParts/llvm#417](https://github.com/ChickenParts/llvm/issues/417)).
-  `src/subprocess-dos32.cc` calls the runtime's private
-  `__llvm_libc_dos_exec_wait()` from one wrapper, `RunDosCommand()`.
-- **`strerror()` has no message table**
-  ([ChickenParts/llvm#415](https://github.com/ChickenParts/llvm/issues/415)),
-  so error messages cannot name the cause. Tests that expected glibc's text
-  compare against `strerror(ENOENT)` instead.
+- **No `truncate()`/`ftruncate()`**
+  ([ChickenParts/llvm#416](https://github.com/ChickenParts/llvm/issues/416),
+  still open for these after its wide-character part landed). On DOS,
+  `Truncate()` in `src/util.cc` rewrites the file's leading bytes instead.
+- **`NINJATST.EXE` uses `src/test_dos32.{h,cc}`**, a small
+  googletest-compatible framework based on the one Ninja shipped from 2014 to
+  2019, written while the runtime had no wide characters. The runtime now has
+  them (#416), so GoogleTest itself can replace it.
+
+The runtime now provides `strerror()` messages (#415) and a public
+synchronous spawn, `dos32_spawn_wait()` in `<dos32/process.h>` (#417), which
+`src/subprocess-dos32.cc` calls from one wrapper, `RunDosCommand()`.
 
 ## Tests that do not run on DOS
 

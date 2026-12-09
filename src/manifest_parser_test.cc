@@ -12,9 +12,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#include <errno.h>
-#include <string.h>
-
 #include "manifest_parser.h"
 
 #include <map>
@@ -915,7 +912,7 @@ TEST_F(ParserTest, MissingInput) {
   ManifestParser parser(&local_state, &fs_);
   string err;
   EXPECT_FALSE(parser.Load("build.ninja", &err));
-  EXPECT_EQ(string("loading 'build.ninja': ") + strerror(ENOENT), err);
+  EXPECT_EQ("loading 'build.ninja': No such file or directory", err);
 }
 
 TEST_F(ParserTest, MultipleOutputs) {
@@ -967,7 +964,7 @@ TEST_F(ParserTest, MissingSubNinja) {
   ManifestParser parser(&state, &fs_);
   string err;
   EXPECT_FALSE(parser.ParseTest("subninja foo.ninja\n", &err));
-  EXPECT_EQ(string("input:1: loading 'foo.ninja': ") + strerror(ENOENT) + "\n"
+  EXPECT_EQ("input:1: loading 'foo.ninja': No such file or directory\n"
             "subninja foo.ninja\n"
             "                  ^ near here"
             , err);

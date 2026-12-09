@@ -25,6 +25,14 @@
 #include <unistd.h>
 #endif
 
+#ifdef NINJA_DOS32
+// DOS runs one command at a time: there is no pool to create.
+TEST(JobserverPoolTest, NoPoolOnDos) {
+  std::string error;
+  EXPECT_FALSE(JobserverPool::Create(10, &error).get());
+  EXPECT_EQ("the jobserver is not available on DOS", error);
+}
+#else   // !NINJA_DOS32
 TEST(JobserverPoolTest, DefaultPool) {
   const size_t kSlotCount = 10;
   std::string error;
@@ -68,8 +76,9 @@ TEST(JobserverPoolTest, DefaultPool) {
   slot = client->TryAcquire();
   EXPECT_FALSE(slot.IsValid());
 }
+#endif  // !NINJA_DOS32
 
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(NINJA_DOS32)
 // The fifo is created in a shared temporary directory, so only its owner
 // should be able to open it: any process that can is able to take job slots
 // out of the pool, or to add new ones.
@@ -92,4 +101,4 @@ TEST(JobserverPoolTest, FifoIsOwnerOnly) {
   EXPECT_TRUE(S_ISFIFO(info.st_mode));
   EXPECT_EQ(0, static_cast<int>(info.st_mode & (S_IRWXG | S_IRWXO)));
 }
-#endif  // !_WIN32
+#endif  // !_WIN32 && !NINJA_DOS32

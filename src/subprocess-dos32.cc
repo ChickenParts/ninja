@@ -26,6 +26,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <dos32/process.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -33,19 +34,16 @@
 
 #include "dos_command.h"
 
-extern "C" int __llvm_libc_dos_exec_wait(const char* path,
-                                         const char* command_tail);
-
 namespace {
 
-/// Run \a program with the DOS command \a tail and wait for it. Return AX
-/// from DOS "get return code" (AH = termination type, AL = exit code), or -1
-/// with errno set when DOS could not load the program.
-///
-/// This is the only caller of the dos32 runtime's private EXEC helper; it
-/// moves to the public API once the runtime offers one.
+/// Run \a program with the DOS command \a tail and wait for it. Return what
+/// DOS "get return code" gives in AX (AH = termination type, AL = exit code),
+/// or -1 with errno set when DOS could not load the program.
 int RunDosCommand(const std::string& program, const std::string& tail) {
-  return __llvm_libc_dos_exec_wait(program.c_str(), tail.c_str());
+  dos32_process_status status;
+  if (dos32_spawn_wait(program.c_str(), tail.c_str(), &status) != 0)
+    return -1;
+  return (status.termination_type << 8) | status.exit_code;
 }
 
 bool IsFile(const std::string& path) {
