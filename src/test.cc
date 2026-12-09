@@ -21,6 +21,11 @@
 #include <algorithm>
 
 #include <errno.h>
+#ifdef NINJA_DOS32
+#include <dirent.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
 #include <stdlib.h>
 #ifdef _WIN32
 #include <windows.h>
@@ -249,6 +254,35 @@ void ScopedTempDir::CreateAndEnter(const string& name) {
     Fatal("chdir: %s", strerror(errno));
 }
 
+#if defined(NINJA_DOS32)
+namespace {
+/// Delete \a path and everything under it.
+void RemoveTree(const string& path) {
+  struct stat st;
+  if (stat(path.c_str(), &st) < 0)
+    return;
+  if (!S_ISDIR(st.st_mode)) {
+    if (unlink(path.c_str()) < 0)
+      Fatal("unlink %s: %s", path.c_str(), strerror(errno));
+    return;
+  }
+  vector<string> children;
+  if (DIR* dir = opendir(path.c_str())) {
+    while (struct dirent* entry = readdir(dir)) {
+      string name = entry->d_name;
+      if (name != "." && name != "..")
+        children.push_back(path + "\\" + name);
+    }
+    closedir(dir);
+  }
+  for (const string& child : children)
+    RemoveTree(child);
+  if (rmdir(path.c_str()) < 0)
+    Fatal("rmdir %s: %s", path.c_str(), strerror(errno));
+}
+}  // namespace
+#endif
+
 void ScopedTempDir::Cleanup() {
   if (temp_dir_name_.empty())
     return;  // Something went wrong earlier.
@@ -257,6 +291,10 @@ void ScopedTempDir::Cleanup() {
   if (chdir(start_dir_.c_str()) < 0)
     Fatal("chdir: %s", strerror(errno));
 
+#if defined(NINJA_DOS32)
+  // COMMAND.COM has no recursive delete, so remove the tree here.
+  RemoveTree(temp_dir_name_);
+#else
 #ifdef _WIN32
   string command = "rmdir /s /q " + temp_dir_name_;
 #else
@@ -264,6 +302,7 @@ void ScopedTempDir::Cleanup() {
 #endif
   if (system(command.c_str()) < 0)
     Fatal("system: %s", strerror(errno));
+#endif
 
   temp_dir_name_.clear();
 }
