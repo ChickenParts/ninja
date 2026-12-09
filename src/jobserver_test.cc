@@ -315,7 +315,7 @@ TEST(Jobserver, Win32SemaphoreClient) {
   slot = client->TryAcquire();
   EXPECT_FALSE(slot.IsValid());
 }
-#else   // !_WIN32
+#elif !defined(NINJA_DOS32)  // DOS has no FIFOs.
 TEST(Jobserver, PosixFifoClient) {
   ScopedTempDir temp_dir;
   temp_dir.CreateAndEnter("ninja_test_jobserver_fifo");

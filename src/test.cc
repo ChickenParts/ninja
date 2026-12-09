@@ -28,6 +28,10 @@
 #else
 #include <unistd.h>
 #endif
+#ifdef NINJA_DOS32
+#include <stdio.h>
+#include <sys/stat.h>
+#endif
 
 #include "build_log.h"
 #include "debug_flags.h"
@@ -73,6 +77,11 @@ string GetSystemTempDir() {
   if (!GetTempPath(sizeof(buf), buf))
     return "";
   return buf;
+#elif defined(NINJA_DOS32)
+  const char* tempdir = getenv("TEMP");
+  if (!tempdir || !*tempdir)
+    tempdir = getenv("TMP");
+  return tempdir && *tempdir ? tempdir : ".";
 #else
   const char* tempdir = getenv("TMPDIR");
   if (tempdir)
@@ -209,6 +218,22 @@ void ScopedTempDir::CreateAndEnter(const string& name) {
   if (chdir(start_dir_.c_str()) < 0)
     Fatal("chdir: %s", strerror(errno));
 
+#ifdef NINJA_DOS32
+  // DOS names are 8.3, so use NJ plus six hex digits and ignore name.
+  (void)name;
+  static unsigned counter = 0;
+  for (;;) {
+    char tempname[16];
+    snprintf(tempname, sizeof(tempname), "NJ%06X",
+             (static_cast<unsigned>(getpid()) * 4096u + counter++) & 0xffffffu);
+    if (mkdir(tempname, 0777) == 0) {
+      temp_dir_name_ = tempname;
+      break;
+    }
+    if (errno != EEXIST)
+      Fatal("mkdir: %s", strerror(errno));
+  }
+#else
   // Create a temporary subdirectory of that.
   char name_template[1024];
   strcpy(name_template, name.c_str());
@@ -217,6 +242,7 @@ void ScopedTempDir::CreateAndEnter(const string& name) {
   if (!tempname)
     Fatal("mkdtemp: %s", strerror(errno));
   temp_dir_name_ = tempname;
+#endif
 
   // chdir into the new temporary directory.
   if (chdir(temp_dir_name_.c_str()) < 0)

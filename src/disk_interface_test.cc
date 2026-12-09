@@ -115,6 +115,7 @@ xxxxxxxxxxxxxxxxxxxxx";
 }
 #endif
 
+#ifndef NINJA_DOS32  // FAT has no symbolic links.
 TEST_F(DiskInterfaceTest, StatSymlink) {
   string err;
 
@@ -135,6 +136,7 @@ TEST_F(DiskInterfaceTest, StatSymlink) {
   auto symlinkTimeStamp = disk_.Stat("fileSymlink", &err);
   ASSERT_EQ(fileTimeStamp, symlinkTimeStamp);
 }
+#endif  // !NINJA_DOS32
 
 TEST_F(DiskInterfaceTest, StatExistingDir) {
   string err;

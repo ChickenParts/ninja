@@ -100,6 +100,16 @@ TEST(ResolveDosProgram, ExtensionIsCaseInsensitive) {
   EXPECT_EQ("C:\\T\\RUN.bat", resolved);
 }
 
+TEST(ResolveDosProgram, ExplicitMissingIsNotFound) {
+  std::string resolved = "stale";
+  FakeFiles none({});
+  EXPECT_EQ(DosLaunch::NotFound,
+            ResolveDosProgram("NOSUCH.EXE", "C:\\T", none.Exists(), &resolved));
+  EXPECT_EQ("", resolved);
+  EXPECT_EQ(DosLaunch::NotFound,
+            ResolveDosProgram("SDK\\CLANG", "C:\\T", none.Exists(), &resolved));
+}
+
 TEST(ResolveDosProgram, UnknownGoesToShell) {
   std::string resolved = "stale";
   FakeFiles none({});

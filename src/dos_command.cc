@@ -124,7 +124,7 @@ DosLaunch ResolveDosProgram(const std::string& program,
     }
   }
   resolved->clear();
-  return DosLaunch::Shell;
+  return has_dir || has_ext ? DosLaunch::NotFound : DosLaunch::Shell;
 }
 
 bool CheckDosTail(const std::string& tail, std::string* err) {

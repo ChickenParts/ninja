@@ -57,7 +57,15 @@ struct Subprocess {
 
   std::string buf_;
 
-#ifdef _WIN32
+#if defined(NINJA_DOS32)
+  /// Run \a command to completion with DOS EXEC, capturing its stdout and
+  /// stderr in buf_ unless use_console_ is set. DOS has no concurrent
+  /// processes, so this returns only when the child has exited.
+  void Run(const std::string& command);
+
+  ExitStatus exit_status_;
+  bool done_;
+#elif defined(_WIN32)
   /// Set up pipe_ as the parent-side pipe of the subprocess; return the
   /// other end of the pipe, usable in the child process.
   HANDLE SetupPipe(HANDLE ioport);
@@ -125,7 +133,16 @@ struct SubprocessSet {
   std::vector<Subprocess*> running_;
   std::queue<Subprocess*> finished_;
 
-#ifdef _WIN32
+#if defined(NINJA_DOS32)
+  static void SetInterruptedFlag(int signum);
+  /// The signal that interrupted the build, or 0.
+  static volatile sig_atomic_t interrupted_;
+  static bool IsInterrupted() { return interrupted_ != 0; }
+  /// DOS has no jobserver; the runner still calls this.
+  void SetJobserverFD(int) {}
+
+  struct sigaction old_int_act_;
+#elif defined(_WIN32)
   static BOOL WINAPI NotifyInterrupted(DWORD dwCtrlType);
   static HANDLE ioport_;
 #else

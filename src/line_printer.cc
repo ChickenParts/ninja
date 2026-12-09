@@ -23,6 +23,8 @@
 #ifndef ENABLE_VIRTUAL_TERMINAL_PROCESSING
 #define ENABLE_VIRTUAL_TERMINAL_PROCESSING 0x4
 #endif
+#elif defined(NINJA_DOS32)
+#include <unistd.h>
 #else
 #include <unistd.h>
 #include <sys/ioctl.h>
@@ -54,7 +56,12 @@ bool EnvHasForceColor() {
 
 LinePrinter::LinePrinter() : have_blank_line_(true), console_locked_(false) {
   const char* term = getenv("TERM");
-#ifndef _WIN32
+#if defined(NINJA_DOS32)
+  // The DOS console has no ANSI line clearing without ANSI.SYS, so print
+  // one status line per edge.
+  (void)term;
+  smart_terminal_ = false;
+#elif !defined(_WIN32)
   smart_terminal_ = isatty(1) && term && string(term) != "dumb";
 #else
   if (term && string(term) == "dumb") {
@@ -129,6 +136,9 @@ void LinePrinter::Print(string to_print, LineType type) {
       }
       WriteConsoleOutput(console_, &char_data[0], buf_size, zero_zero, &target);
     }
+#elif defined(NINJA_DOS32)
+    printf("%s\n", to_print.c_str());
+    fflush(stdout);
 #else
     // Limit output to width of the terminal if provided so we don't cause
     // line-wrapping.

@@ -14,6 +14,7 @@
 
 #include "deps_log.h"
 
+#include <errno.h>
 #include <sys/stat.h>
 #ifndef _WIN32
 #include <unistd.h>

@@ -63,6 +63,7 @@ endif()
 # --- DOS (i386-pc-msdos, dos32 runtime) backend
 option(NINJA_DOS32 "Build for DOS with the dos32 runtime (synchronous EXEC, 8.3 names)" OFF)
 if(NINJA_DOS32)
+  enable_language(ASM)
   add_compile_definitions(NINJA_DOS32)
 endif()
 
@@ -126,7 +127,12 @@ endfunction()
 
 set(NINJA_PYTHON "python" CACHE STRING "Python interpreter to use for the browse tool")
 
-check_platform_supports_browse_mode(platform_supports_ninja_browse)
+if(NINJA_DOS32)
+  # browse forks a Python web server; DOS has neither.
+  set(platform_supports_ninja_browse 0)
+else()
+  check_platform_supports_browse_mode(platform_supports_ninja_browse)
+endif()
 
 # Core source files all build into ninja library.
 add_library(libninja OBJECT
@@ -175,6 +181,12 @@ if(WIN32)
   # and std::max(), which both might be used in sources. Avoid compile
   # errors by telling windows.h to not define those two.
   add_compile_definitions(NOMINMAX)
+elseif(NINJA_DOS32)
+  target_sources(libninja PRIVATE
+    src/subprocess-dos32.cc
+    src/jobserver-dos32.cc
+    src/getopt.c
+  )
 else()
   target_sources(libninja PRIVATE
     src/jobserver-posix.cc
@@ -219,6 +231,10 @@ if(NINJA_BUILD_BINARY)
   if(WIN32)
     target_sources(ninja PRIVATE windows/ninja.manifest)
   endif()
+  if(NINJA_DOS32)
+    set_target_properties(ninja PROPERTIES OUTPUT_NAME NINJA SUFFIX .EXE)
+    target_sources(ninja PRIVATE src/dos32_layout.S)
+  endif()
 
   option(NINJA_CLANG_TIDY "Run clang-tidy on source files" OFF)
   if(NINJA_CLANG_TIDY)
@@ -262,7 +278,13 @@ if(BUILD_TESTING)
     cmake_policy(SET CMP0135 NEW)
   endif()
 
-  find_package(GTest)
+  if(NINJA_DOS32)
+    # GoogleTest needs wide-character support the dos32 runtime lacks; the
+    # DOS build uses the small framework in src/test_dos32.{h,cc} instead.
+    set(GTest_FOUND TRUE)
+  else()
+    find_package(GTest)
+  endif()
   if(NOT GTest_FOUND)
     include(FetchContent)
     FetchContent_Declare(
@@ -313,8 +335,23 @@ if(BUILD_TESTING)
       target_compile_definitions(ninja_test PRIVATE _CRT_NONSTDC_NO_DEPRECATE)
     endif()
   endif()
-  find_package(Threads REQUIRED)
-  target_link_libraries(ninja_test PRIVATE libninja libninja-re2c GTest::gtest Threads::Threads)
+  if(NINJA_DOS32)
+    # The POSIX subprocess tests use ls, pipes and signals; DOS has its own.
+    get_target_property(_ninja_test_sources ninja_test SOURCES)
+    list(REMOVE_ITEM _ninja_test_sources src/subprocess_test.cc)
+    set_target_properties(ninja_test PROPERTIES SOURCES "${_ninja_test_sources}")
+    target_sources(ninja_test PRIVATE src/subprocess_dos32_test.cc src/dos32_layout.S)
+    add_executable(doschild src/dos32_test_child.cc)
+    set_target_properties(doschild PROPERTIES OUTPUT_NAME DOSCHILD SUFFIX .EXE)
+    add_dependencies(ninja_test doschild)
+    target_sources(ninja_test PRIVATE src/test_dos32.cc)
+    target_link_libraries(ninja_test PRIVATE libninja libninja-re2c)
+    # DOS needs an 8.3 name.
+    set_target_properties(ninja_test PROPERTIES OUTPUT_NAME NINJATST SUFFIX .EXE)
+  else()
+    find_package(Threads REQUIRED)
+    target_link_libraries(ninja_test PRIVATE libninja libninja-re2c GTest::gtest Threads::Threads)
+  endif()
 
   foreach(perftest
     build_log_perftest

@@ -1,6 +1,10 @@
 #ifndef GETOPT_H
 #define GETOPT_H
 
+#ifdef NINJA_DOS32
+#include <unistd.h>
+#endif
+
 /* include files needed by this include file */
 
 /* macros defined by this include file */
@@ -39,7 +43,11 @@ extern "C"
   extern int optopt;
 
   /* function prototypes */
-#ifndef _AIX
+#if defined(NINJA_DOS32)
+  /* <unistd.h> declares getopt() with the POSIX signature; getopt.c
+   * defines it, together with optarg, optind, opterr and optopt, so the C
+   * library's getopt state is never linked in. */
+#elif !defined(_AIX)
   int getopt (int argc, char **argv, char *optstring);
 #endif
   int getopt_long (int argc, char **argv, const char *shortopts,

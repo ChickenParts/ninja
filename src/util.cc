@@ -826,7 +826,10 @@ int ParseCPUFromCGroup() {
 #endif
 
 int GetProcessorCount() {
-#ifdef _WIN32
+#if defined(NINJA_DOS32)
+  // DOS runs one program at a time.
+  return 1;
+#elif defined(_WIN32)
   DWORD cpuCount = 0;
 #ifndef _WIN64
   // Need to use GetLogicalProcessorInformationEx to get real core count on
@@ -966,6 +969,11 @@ double GetLoadAverage() {
 
   return posix_compatible_load;
 }
+#elif defined(NINJA_DOS32)
+double GetLoadAverage() {
+  // DOS has no load average.
+  return -1.0;
+}
 #elif defined(__PASE__)
 double GetLoadAverage() {
   return -0.0f;
@@ -1024,6 +1032,22 @@ bool Truncate(const string& path, size_t size, string* err) {
                   _S_IREAD | _S_IWRITE);
   int success = _chsize(fh, static_cast<long>(size));
   _close(fh);
+#elif defined(NINJA_DOS32)
+  // The dos32 runtime has no truncate(); keep the first size bytes by
+  // rewriting the file.
+  int success = -1;
+  string contents;
+  if (ReadFile(path, &contents, err) == 0 && size <= contents.size()) {
+    FILE* file = fopen(path.c_str(), "wb");
+    if (file) {
+      if (fwrite(contents.data(), 1, size, file) == size)
+        success = 0;
+      if (fclose(file) != 0)
+        success = -1;
+    }
+  } else {
+    errno = EINVAL;
+  }
 #else
   int success = truncate(path.c_str(), size);
 #endif

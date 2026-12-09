@@ -1,0 +1,11 @@
+# Tests that do not run in the NINJA_DOS32 build of ninja_test (NINJATST.EXE).
+#
+# Format: one googletest-style filter per line, then "#" and the reason.
+# Lines marked [compiled out] are excluded with #ifdef NINJA_DOS32 because
+# they cannot compile on DOS; they are listed so nothing is skipped silently.
+# The remaining lines are passed to --gtest_filter as negative patterns.
+
+SubprocessTest.*  # [compiled out] POSIX subprocess tests (ls, pipes, signals); DOS runs SubprocessDos32.* instead
+Jobserver.PosixFifoClient  # [compiled out] DOS has no FIFOs (mknod)
+Jobserver.PosixFifoClientWithWrongPath  # [compiled out] DOS has no FIFOs (mknod)
+DiskInterfaceTest.StatSymlink  # [compiled out] FAT has no symbolic links

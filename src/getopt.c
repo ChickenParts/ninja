@@ -388,7 +388,14 @@ getopt_internal (int argc, char **argv, char *shortopts,
     return optopt;
 }
 
-#ifndef _AIX
+#if defined(NINJA_DOS32)
+int
+getopt (int argc, char *const argv[], const char *optstring) __NOEXCEPT
+{
+  return getopt_internal (argc, const_cast<char **> (argv),
+                          const_cast<char *> (optstring), NULL, NULL, 0);
+}
+#elif !defined(_AIX)
 int
 getopt (int argc, char **argv, char *optstring)
 {

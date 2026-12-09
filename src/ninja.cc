@@ -27,7 +27,7 @@
 #include "getopt.h"
 #include <direct.h>
 #include <windows.h>
-#elif defined(_AIX)
+#elif defined(_AIX) || defined(NINJA_DOS32)
 #include "getopt.h"
 #include <unistd.h>
 #else
@@ -304,6 +304,10 @@ void Usage(const BuildConfig& config) {
 
 /// Choose a default value for the -j (parallelism) flag.
 int GuessParallelism() {
+#ifdef NINJA_DOS32
+  // DOS EXEC runs one child to completion at a time.
+  return 1;
+#endif
   switch (int processors = GetProcessorCount()) {
   case 0:
   case 1:
@@ -1722,6 +1726,9 @@ void JobserverState::SetupPool(const BuildConfig& config, Status* status) {
 #ifdef _WIN32
   std::string env = "MAKEFLAGS=" + makeflags;
   _putenv(env.c_str());
+#elif defined(NINJA_DOS32)
+  // Unreachable: JobserverPool::Create() fails on DOS.
+  (void)makeflags;
 #else   // !_WIN32
   setenv("MAKEFLAGS", makeflags.c_str(), 1);
 #endif  // !_WIN32
@@ -1884,6 +1891,12 @@ int ReadFlags(int* argc, char*** argv,
         // is close enough to infinite for most sane builds.
         config->parallelism =
             static_cast<int>((value > 0 && value < INT_MAX) ? value : INT_MAX);
+#ifdef NINJA_DOS32
+        if (config->parallelism != 1) {
+          printf("ninja: DOS runs one command at a time; using -j 1\n");
+          config->parallelism = 1;
+        }
+#endif
         config->explicit_parallelism = true;
         deferGuessParallelism.needGuess = false;
         break;
@@ -1937,8 +1950,13 @@ int ReadFlags(int* argc, char*** argv,
         printf("%s\n", kNinjaVersion);
         return 0;
       case OPT_JOBSERVER_POOL:
+#ifdef NINJA_DOS32
+        Error("the jobserver is not available on DOS");
+        return 1;
+#else
         config->jobserver_pool = true;
         break;
+#endif
       case 'h':
       default:
         deferGuessParallelism.Refresh();

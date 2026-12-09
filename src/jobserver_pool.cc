@@ -94,7 +94,7 @@ class Win32JobserverPool : public JobserverPool {
   std::string sem_name_;
 };
 
-#else  // !_WIN32
+#elif !defined(NINJA_DOS32)
 
 #include <errno.h>
 #include <fcntl.h>
@@ -215,7 +215,11 @@ std::unique_ptr<JobserverPool> JobserverPool::Create(size_t num_job_slots,
     return nullptr;
   }
 
-#ifdef _WIN32
+#if defined(NINJA_DOS32)
+  (void)num_job_slots;
+  *error = "the jobserver is not available on DOS";
+  return nullptr;
+#elif defined(_WIN32)
   return Win32JobserverPool::Create(num_job_slots, error);
 #else   // !_WIN32
   return PosixJobserverPool::Create(num_job_slots, error);

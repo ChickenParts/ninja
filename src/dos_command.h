@@ -37,15 +37,19 @@ bool SplitDosCommand(const std::string& command, std::string* program,
 enum class DosLaunch {
   Direct,  ///< Load the program with DOS EXEC.
   Shell,   ///< Run the whole command through %COMSPEC% /C.
+  NotFound,  ///< A name with a path or extension that does not exist.
 };
 
 /// Find \a program the way COMMAND.COM does. A name containing a drive or
 /// directory is used as given; otherwise the current directory and then each
 /// entry of \a path_env (separated by ';') are searched. A name without an
 /// extension is tried with .COM, .EXE and then .BAT. .COM and .EXE launch
-/// directly; anything else, and a name that is not found (for example a
-/// COMMAND.COM built-in), goes through the shell. \a resolved receives the
-/// path found, or is cleared when nothing matched.
+/// directly; anything else goes through the shell. A bare name that is not
+/// found (for example a COMMAND.COM built-in such as COPY) also goes through
+/// the shell, but a name with a path or extension that does not exist is
+/// NotFound: COMMAND.COM would only print "Bad command or file name" and
+/// might still exit 0. \a resolved receives the path found, or is cleared
+/// when nothing matched.
 DosLaunch ResolveDosProgram(const std::string& program,
                             const std::string& path_env,
                             const std::function<bool(const std::string&)>& exists,
