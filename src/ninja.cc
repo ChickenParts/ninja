@@ -46,6 +46,7 @@
 #include "exit_status.h"
 #include "graph.h"
 #include "graphviz.h"
+#include "log_names.h"
 #include "jobserver.h"
 #include "jobserver_pool.h"
 #include "json.h"
@@ -1207,7 +1208,7 @@ int NinjaMain::ToolRestat(const Options* options, int argc, char* argv[]) {
   argv += optind;
   argc -= optind;
 
-  string log_path = ".ninja_log";
+  string log_path = kBuildLogName;
   if (!build_dir_.empty())
     log_path = build_dir_ + "/" + log_path;
 
@@ -1538,7 +1539,7 @@ bool WarningEnable(const string& name, Options* options) {
 }
 
 bool NinjaMain::OpenBuildLog(bool recompact_only) {
-  string log_path = ".ninja_log";
+  string log_path = kBuildLogName;
   if (!build_dir_.empty())
     log_path = build_dir_ + "/" + log_path;
 
@@ -1577,7 +1578,7 @@ bool NinjaMain::OpenBuildLog(bool recompact_only) {
 /// Open the deps log: load it, then open for writing.
 /// @return false on error.
 bool NinjaMain::OpenDepsLog(bool recompact_only) {
-  string path = ".ninja_deps";
+  string path = kDepsLogName;
   if (!build_dir_.empty())
     path = build_dir_ + "/" + path;
 
@@ -1955,7 +1956,7 @@ NORETURN void real_main(int argc, char** argv) {
   // expensive cleanup when destructing NinjaMain.
   BuildConfig config;
   Options options = {};
-  options.input_file = "build.ninja";
+  options.input_file = kDefaultManifest;
 
   setvbuf(stdout, NULL, _IOLBF, BUFSIZ);
   options.ninja_command = argv[0];

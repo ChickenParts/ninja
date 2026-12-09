@@ -27,6 +27,7 @@ typedef unsigned __int32 uint32_t;
 #endif
 
 #include "graph.h"
+#include "log_names.h"
 #include "metrics.h"
 #include "state.h"
 #include "util.h"
@@ -346,7 +347,7 @@ bool DepsLog::Recompact(const string& path, string* err) {
   METRIC_RECORD(".ninja_deps recompact");
 
   Close();
-  string temp_path = path + ".recompact";
+  string temp_path = RecompactTempPath(path);
 
   // OpenForWrite() opens for append.  Make sure it's not appending to a
   // left-over file from a previous recompaction attempt that crashed somehow.

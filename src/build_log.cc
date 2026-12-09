@@ -22,6 +22,7 @@
 
 #include "build_log.h"
 #include "disk_interface.h"
+#include "log_names.h"
 
 #include <cassert>
 #include <errno.h>
@@ -342,7 +343,7 @@ bool BuildLog::Recompact(const std::string& path, const BuildLogUser& user,
   METRIC_RECORD(".ninja_log recompact");
 
   Close();
-  std::string temp_path = path + ".recompact";
+  std::string temp_path = RecompactTempPath(path);
   FILE* f = fopen(temp_path.c_str(), "wb");
   if (!f) {
     *err = strerror(errno);

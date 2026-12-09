@@ -60,6 +60,12 @@ else()
   endif()
 endif()
 
+# --- DOS (i386-pc-msdos, dos32 runtime) backend
+option(NINJA_DOS32 "Build for DOS with the dos32 runtime (synchronous EXEC, 8.3 names)" OFF)
+if(NINJA_DOS32)
+  add_compile_definitions(NINJA_DOS32)
+endif()
+
 # --- optional re2c
 set(RE2C_MAJOR_VERSION 0)
 find_program(RE2C re2c)
@@ -132,6 +138,7 @@ add_library(libninja OBJECT
   src/dyndep_parser.cc
   src/debug_flags.cc
   src/deps_log.cc
+  src/dos_command.cc
   src/disk_interface.cc
   src/edit_distance.cc
   src/elide_middle.cc
@@ -277,6 +284,7 @@ if(BUILD_TESTING)
     src/depfile_parser_test.cc
     src/deps_log_test.cc
     src/disk_interface_test.cc
+    src/dos_command_test.cc
     src/dyndep_parser_test.cc
     src/edit_distance_test.cc
     src/elide_middle_test.cc
