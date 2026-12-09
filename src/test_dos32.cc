@@ -98,10 +98,16 @@ void RegisterTest(testing::Test* (*factory)(), const char* name) {
   g_tests[g_test_count++].name = name;
 }
 
+std::string testing::g_failure_detail;
+
 bool testing::Test::Check(bool condition, const char* file, int line,
                           const char* error) {
   if (!condition) {
     printf("%s:%d: Failure\n%s\n", file, line, error);
+    if (!testing::g_failure_detail.empty()) {
+      printf("%s\n", testing::g_failure_detail.c_str());
+      testing::g_failure_detail.clear();
+    }
     fflush(stdout);
     failed_ = true;
   }

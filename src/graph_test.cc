@@ -12,6 +12,9 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#include <errno.h>
+#include <string.h>
+
 #include "graph.h"
 
 #include "build.h"
@@ -727,7 +730,7 @@ TEST_F(GraphTest, DyndepLoadMissingFile) {
   string err;
   ASSERT_TRUE(GetNode("dd")->dyndep_pending());
   EXPECT_FALSE(scan_.LoadDyndeps(GetNode("dd"), &err));
-  EXPECT_EQ("loading 'dd': No such file or directory", err);
+  EXPECT_EQ(string("loading 'dd': ") + strerror(ENOENT), err);
 }
 
 TEST_F(GraphTest, DyndepLoadMissingEntry) {
@@ -903,7 +906,7 @@ TEST_F(GraphTest, DyndepFileMissing) {
 
   string err;
   EXPECT_FALSE(scan_.RecomputeDirty(GetNode("out"), NULL, &err));
-  ASSERT_EQ("loading 'dd': No such file or directory", err);
+  ASSERT_EQ(string("loading 'dd': ") + strerror(ENOENT), err);
 }
 
 TEST_F(GraphTest, DyndepFileError) {

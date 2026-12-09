@@ -26,10 +26,44 @@
 
 #include <string.h>
 
+#include <sstream>
 #include <string>
 #include <type_traits>
+#include <utility>
 
 namespace testing {
+
+// Text describing the operands of the last failed comparison; Test::Check
+// prints and clears it.
+extern std::string g_failure_detail;
+
+template <class T, class = void>
+struct IsPrintable : std::false_type {};
+template <class T>
+struct IsPrintable<T, std::void_t<decltype(std::declval<std::ostream&>()
+                                           << std::declval<const T&>())>>
+    : std::true_type {};
+
+template <class T>
+void PrintOperand(std::ostringstream* out, const T& value) {
+  if constexpr (IsPrintable<T>::value)
+    *out << value;
+  else
+    *out << "<unprintable>";
+}
+
+// Called only after a comparison failed, so NULL operands are never
+// compared here, only printed. Always returns false.
+template <class A, class B>
+bool DescribeOperands(const A& a, const B& b) {
+  std::ostringstream out;
+  out << "  left: ";
+  PrintOperand(&out, a);
+  out << "\n  right: ";
+  PrintOperand(&out, b);
+  g_failure_detail = out.str();
+  return false;
+}
 
 class Test {
  public:
@@ -129,12 +163,18 @@ extern testing::Test* g_current_test;
       return g_current_test->AddAssertionFailure(),                     \
              testing::Voidify() & testing::Message()
 
-#define EXPECT_EQ(a, b) NINJA_EXPECT_((a) == (b), #a " == " #b)
-#define EXPECT_NE(a, b) NINJA_EXPECT_((a) != (b), #a " != " #b)
-#define EXPECT_GT(a, b) NINJA_EXPECT_((a) > (b), #a " > " #b)
-#define EXPECT_LT(a, b) NINJA_EXPECT_((a) < (b), #a " < " #b)
-#define EXPECT_GE(a, b) NINJA_EXPECT_((a) >= (b), #a " >= " #b)
-#define EXPECT_LE(a, b) NINJA_EXPECT_((a) <= (b), #a " <= " #b)
+#define EXPECT_EQ(a, b) \
+  NINJA_EXPECT_(((a) == (b)) || testing::DescribeOperands((a), (b)), #a " == " #b)
+#define EXPECT_NE(a, b) \
+  NINJA_EXPECT_(((a) != (b)) || testing::DescribeOperands((a), (b)), #a " != " #b)
+#define EXPECT_GT(a, b) \
+  NINJA_EXPECT_(((a) > (b)) || testing::DescribeOperands((a), (b)), #a " > " #b)
+#define EXPECT_LT(a, b) \
+  NINJA_EXPECT_(((a) < (b)) || testing::DescribeOperands((a), (b)), #a " < " #b)
+#define EXPECT_GE(a, b) \
+  NINJA_EXPECT_(((a) >= (b)) || testing::DescribeOperands((a), (b)), #a " >= " #b)
+#define EXPECT_LE(a, b) \
+  NINJA_EXPECT_(((a) <= (b)) || testing::DescribeOperands((a), (b)), #a " <= " #b)
 #define EXPECT_TRUE(a) NINJA_EXPECT_(a, #a)
 #define EXPECT_FALSE(a) NINJA_EXPECT_(!(a), "!(" #a ")")
 #define EXPECT_STREQ(a, b) \
@@ -142,12 +182,18 @@ extern testing::Test* g_current_test;
 #define EXPECT_STRNE(a, b) \
   NINJA_EXPECT_(strcmp((a), (b)) != 0, #a " strne " #b)
 
-#define ASSERT_EQ(a, b) NINJA_ASSERT_((a) == (b), #a " == " #b)
-#define ASSERT_NE(a, b) NINJA_ASSERT_((a) != (b), #a " != " #b)
-#define ASSERT_GT(a, b) NINJA_ASSERT_((a) > (b), #a " > " #b)
-#define ASSERT_LT(a, b) NINJA_ASSERT_((a) < (b), #a " < " #b)
-#define ASSERT_GE(a, b) NINJA_ASSERT_((a) >= (b), #a " >= " #b)
-#define ASSERT_LE(a, b) NINJA_ASSERT_((a) <= (b), #a " <= " #b)
+#define ASSERT_EQ(a, b) \
+  NINJA_ASSERT_(((a) == (b)) || testing::DescribeOperands((a), (b)), #a " == " #b)
+#define ASSERT_NE(a, b) \
+  NINJA_ASSERT_(((a) != (b)) || testing::DescribeOperands((a), (b)), #a " != " #b)
+#define ASSERT_GT(a, b) \
+  NINJA_ASSERT_(((a) > (b)) || testing::DescribeOperands((a), (b)), #a " > " #b)
+#define ASSERT_LT(a, b) \
+  NINJA_ASSERT_(((a) < (b)) || testing::DescribeOperands((a), (b)), #a " < " #b)
+#define ASSERT_GE(a, b) \
+  NINJA_ASSERT_(((a) >= (b)) || testing::DescribeOperands((a), (b)), #a " >= " #b)
+#define ASSERT_LE(a, b) \
+  NINJA_ASSERT_(((a) <= (b)) || testing::DescribeOperands((a), (b)), #a " <= " #b)
 #define ASSERT_TRUE(a) NINJA_ASSERT_(a, #a)
 #define ASSERT_FALSE(a) NINJA_ASSERT_(!(a), "!(" #a ")")
 #define ASSERT_STREQ(a, b) \

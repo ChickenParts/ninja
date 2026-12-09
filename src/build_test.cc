@@ -12,6 +12,9 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#include <errno.h>
+#include <string.h>
+
 #include "build.h"
 
 #include <assert.h>
@@ -3738,7 +3741,7 @@ TEST_F(BuildTest, DyndepMissingAndNoRule) {
 
   string err;
   EXPECT_FALSE(builder_.AddTarget("out", &err));
-  EXPECT_EQ("loading 'dd': No such file or directory", err);
+  EXPECT_EQ(string("loading 'dd': ") + strerror(ENOENT), err);
 }
 
 TEST_F(BuildTest, DyndepReadyImplicitConnection) {
