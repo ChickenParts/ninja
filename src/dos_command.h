@@ -46,7 +46,9 @@ enum class DosLaunch {
 /// extension is tried with .COM, .EXE and then .BAT. .COM and .EXE launch
 /// directly; anything else goes through the shell. A bare name that is not
 /// found (for example a COMMAND.COM built-in such as COPY) also goes through
-/// the shell, but a name with a path or extension that does not exist is
+/// the shell, as does a bare name with an unknown extension ("echo.",
+/// "my.tool"), since COMMAND.COM ends a built-in's name at a '.'. A name with
+/// a path, or with a .COM, .EXE or .BAT extension, that does not exist is
 /// NotFound: COMMAND.COM would only print "Bad command or file name" and
 /// might still exit 0. \a resolved receives the path found, or is cleared
 /// when nothing matched.

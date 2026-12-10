@@ -118,6 +118,26 @@ TEST(ResolveDosProgram, UnknownGoesToShell) {
   EXPECT_EQ("", resolved);
 }
 
+TEST(ResolveDosProgram, BareNameWithUnknownExtensionGoesToShell) {
+  std::string resolved = "stale";
+  FakeFiles none({});
+  // COMMAND.COM ends a built-in's name at a dot, so these are not NotFound.
+  EXPECT_EQ(DosLaunch::Shell,
+            ResolveDosProgram("my.tool", "C:\\T", none.Exists(), &resolved));
+  EXPECT_EQ("", resolved);
+  EXPECT_EQ(DosLaunch::Shell,
+            ResolveDosProgram("echo.", "C:\\T", none.Exists(), &resolved));
+  EXPECT_EQ(DosLaunch::Shell,
+            ResolveDosProgram("cd..", "C:\\T", none.Exists(), &resolved));
+  // A path, or a known executable extension, that is missing is still NotFound.
+  EXPECT_EQ(DosLaunch::NotFound,
+            ResolveDosProgram("SDK\\my.tool", "C:\\T", none.Exists(), &resolved));
+  EXPECT_EQ(DosLaunch::NotFound,
+            ResolveDosProgram("my.tool.exe", "C:\\T", none.Exists(), &resolved));
+  EXPECT_EQ(DosLaunch::NotFound,
+            ResolveDosProgram("run.bat", "C:\\T", none.Exists(), &resolved));
+}
+
 TEST(CheckDosTail, Limit) {
   std::string err;
   EXPECT_TRUE(CheckDosTail(std::string(126, 'x'), &err));

@@ -124,7 +124,14 @@ DosLaunch ResolveDosProgram(const std::string& program,
     }
   }
   resolved->clear();
-  return has_dir || has_ext ? DosLaunch::NotFound : DosLaunch::Shell;
+  // COMMAND.COM ends an internal command name at a '.', so a bare name such
+  // as "echo." or "cd.." or "my.tool" has to be left to the shell. Only a
+  // path, or an executable extension that does not exist, is NotFound.
+  static const char* const kKnownExt[] = { ".COM", ".EXE", ".BAT" };
+  bool known_ext = false;
+  for (const char* ext : kKnownExt)
+    known_ext = known_ext || Extension(program) == ext;
+  return has_dir || known_ext ? DosLaunch::NotFound : DosLaunch::Shell;
 }
 
 bool CheckDosTail(const std::string& tail, std::string* err) {
