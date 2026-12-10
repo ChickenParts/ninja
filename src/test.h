@@ -15,11 +15,7 @@
 #ifndef NINJA_TEST_H_
 #define NINJA_TEST_H_
 
-#ifdef NINJA_DOS32
-#include "test_dos32.h"
-#else
 #include <gtest/gtest.h>
-#endif
 
 #include "disk_interface.h"
 #include "manifest_parser.h"

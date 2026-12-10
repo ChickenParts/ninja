@@ -279,12 +279,14 @@ if(BUILD_TESTING)
   endif()
 
   if(NINJA_DOS32)
-    # GoogleTest needs wide-character support the dos32 runtime lacks; the
-    # DOS build uses the small framework in src/test_dos32.{h,cc} instead.
-    set(GTest_FOUND TRUE)
-  else()
-    find_package(GTest)
+    # GoogleTest's documented porting switches for a system without POSIX
+    # regex, pthreads or fork(): use its own regex, run single-threaded and
+    # skip stream capture. Must precede the FetchContent below so googletest and
+    # the tests agree.
+    set(gtest_disable_pthreads ON CACHE BOOL "" FORCE)
+    add_compile_definitions(GTEST_HAS_POSIX_RE=0 GTEST_HAS_STREAM_REDIRECTION=0)
   endif()
+  find_package(GTest)
   if(NOT GTest_FOUND)
     include(FetchContent)
     FetchContent_Declare(
@@ -344,13 +346,13 @@ if(BUILD_TESTING)
     add_executable(doschild src/dos32_test_child.cc)
     set_target_properties(doschild PROPERTIES OUTPUT_NAME DOSCHILD SUFFIX .EXE)
     add_dependencies(ninja_test doschild)
-    target_sources(ninja_test PRIVATE src/test_dos32.cc)
-    target_link_libraries(ninja_test PRIVATE libninja libninja-re2c)
     # DOS needs an 8.3 name.
     set_target_properties(ninja_test PROPERTIES OUTPUT_NAME NINJATST SUFFIX .EXE)
-  else()
+  endif()
+  target_link_libraries(ninja_test PRIVATE libninja libninja-re2c GTest::gtest)
+  if(NOT NINJA_DOS32)
     find_package(Threads REQUIRED)
-    target_link_libraries(ninja_test PRIVATE libninja libninja-re2c GTest::gtest Threads::Threads)
+    target_link_libraries(ninja_test PRIVATE Threads::Threads)
   endif()
 
   foreach(perftest

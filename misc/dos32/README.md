@@ -48,15 +48,16 @@ the same directory and run `NINJATST` from there.
   directly above it, overflows on Ninja's 64 KB file-read buffer and corrupts
   the heap.
 
-## Runtime gaps (interim workarounds)
+## Tests
 
-These are tracked in ChickenParts/llvm. Remove each workaround once its
-issue is fixed.
+`NINJATST.EXE` is built with GoogleTest, fetched by CMake like the host
+build when no installed copy is found. The DOS build sets GoogleTest's
+documented porting switches for a system without POSIX regex, pthreads or
+fork(): its own regex, no threads, and no stdout/stderr capture
+(`GTEST_HAS_STREAM_REDIRECTION=0`, since the runtime has no `mkstemp()`).
+Its image reserves its own 40 MB heap (`src/dos32_test_layout.S`).
 
-- **`NINJATST.EXE` uses `src/test_dos32.{h,cc}`**, a small
-  googletest-compatible framework based on the one Ninja shipped from 2014 to
-  2019, written while the runtime had no wide characters. The runtime now has
-  them (#416), so GoogleTest itself can replace it.
+## Runtime notes
 
 The runtime now provides `strerror()` messages (#415), `truncate()` (#416) and a public
 synchronous spawn, `dos32_spawn_wait()` in `<dos32/process.h>` (#417), which
