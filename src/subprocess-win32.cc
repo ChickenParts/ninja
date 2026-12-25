@@ -109,10 +109,12 @@ bool Subprocess::Start(SubprocessSet* set, const string& command) {
   security_attributes.nLength = sizeof(SECURITY_ATTRIBUTES);
   security_attributes.bInheritHandle = TRUE;
   // Must be inheritable so subprocesses can dup to children.
-  HANDLE nul =
-      CreateFileA("NUL", GENERIC_READ,
-                  FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-                  &security_attributes, OPEN_EXISTING, 0, NULL);
+  DWORD nul_share = FILE_SHARE_READ | FILE_SHARE_WRITE;
+#ifndef NINJA_WIN95
+  nul_share |= FILE_SHARE_DELETE;
+#endif
+  HANDLE nul = CreateFileA("NUL", GENERIC_READ, nul_share,
+                           &security_attributes, OPEN_EXISTING, 0, NULL);
   if (nul == INVALID_HANDLE_VALUE)
     Fatal("couldn't open nul");
 
